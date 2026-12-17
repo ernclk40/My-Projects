@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MatchPulse AI · Süper Lig Maç Tahmini</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <div class="head">
+    <div class="brand">
+      <div class="pulse"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h4l3-8 6 16 3-8h4"/></svg></div>
+      <div>MatchPulse AI<br><small>Süper Lig tahmin motoru</small></div>
+    </div>
+    <nav id="nav">
+      <button data-tab="predict" class="active">Maç Tahmini</button>
+      <button data-tab="standings">Puan Durumu</button>
+      <button data-tab="elo">Elo Sıralaması</button>
+      <button data-tab="team">Takım Profili</button>
+      <button data-tab="model">Model Performansı</button>
+    </nav>
+    <div class="meta" id="meta">yükleniyor…</div>
+    <button class="btn" id="refresh" title="football-data.co.uk'tan güncel sezonu indirip modeli yeniden eğitir">↻ Veriyi güncelle</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- ======================= TAHMİN ======================= -->
+  <section class="tab active" id="tab-predict">
+    <div class="card">
+      <div class="picker">
+        <div><label><span class="dot" style="background:var(--home)"></span>Ev sahibi</label><select id="home"></select></div>
+        <button class="btn swap" id="swap" title="Takımları değiştir" aria-label="Takımları değiştir">⇄</button>
+        <div><label><span class="dot" style="background:var(--away)"></span>Deplasman</label><select id="away"></select></div>
+      </div>
+      <div class="opts">
+        <label><input type="checkbox" id="allTeams"> Geçmiş sezonlardaki takımları da göster</label>
+      </div>
+    </div>
+    <div id="perr"></div>
+
+    <div id="pred">
+      <div class="section-title">Tahmin</div>
+      <div class="card">
+        <div class="hero">
+          <div class="team-badge"><div class="crest h" id="hCrest"></div><div><div class="nm" id="hName"></div><div class="el" id="hElo"></div></div></div>
+          <div class="vs"><div class="lbl">Beklenen gol (xG)</div><div class="xg" id="xg"></div></div>
+          <div class="team-badge right"><div class="crest a" id="aCrest"></div><div><div class="nm" id="aName"></div><div class="el" id="aElo"></div></div></div>
+        </div>
+        <div class="probbar" id="probbar"><div class="h"></div><div class="d"></div><div class="a"></div></div>
+        <div class="problegend" id="problegend"></div>
+        <div class="kpis" id="kpis"></div>
+      </div>
+
+      <div class="grid g-main" style="margin-top:16px">
+        <div class="card">
+          <h3>Skor olasılık matrisi</h3>
+          <p class="sub">Satır: ev sahibi golü · Sütun: deplasman golü · Dixon-Coles düzeltmeli Poisson</p>
+          <div id="matrix"></div>
+          <div class="scale"><span>%0</span><div class="bar"></div><span id="scaleMax"></span></div>
+        </div>
+        <div class="grid">
+          <div class="card"><h3>En olası skorlar</h3><p class="sub">Skor matrisindeki en yüksek 6 hücre</p><div id="topScores" class="rows"></div></div>
+          <div class="card"><h3>Pazarlar</h3><p class="sub">Toplam gol, karşılıklı gol ve çifte şans</p><div id="markets" class="rows"></div></div>
+        </div>
+      </div>
+
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card">
+          <h3>Model karşılaştırması</h3>
+          <p class="sub">Topluluk = Poisson ve sınıflandırıcının ağırlıklı ortalaması</p>
+          <div id="models"></div>
+        </div>
+        <div class="card">
+          <h3>Elo gelişimi</h3>
+          <p class="sub">Son 4 sezon, her maçtan sonraki derece</p>
+          <div class="legend" id="eloLegend"></div>
+          <div class="chart" id="eloChart"></div>
+        </div>
+      </div>
+
+      <div class="section-title">Form ve istatistik</div>
+      <div class="grid g2">
+        <div class="card"><h3 id="l5hT"></h3><p class="sub">Son 5 maç (E: iç saha, D: deplasman)</p><div id="l5h"></div></div>
+        <div class="card"><h3 id="l5aT"></h3><p class="sub">Son 5 maç (E: iç saha, D: deplasman)</p><div id="l5a"></div></div>
+      </div>
+      <div class="grid g2" style="margin-top:16px">
+        <div class="card">
+          <h3>Modelin gördüğü özellikler</h3>
+          <p class="sub">Maç öncesi takım durumu · Daha iyi değer vurgulanır</p>
+          <div id="compare"></div>
+        </div>
+        <div class="grid">
+          <div class="card"><h3>Bu sezon</h3><p class="sub" id="seasonSub"></p><div class="scroll"><table class="tbl" id="seasonTbl"></table></div></div>
+          <div class="card"><h3>Aralarındaki maçlar</h3><p class="sub" id="h2hSub"></p><div id="h2h"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= PUAN DURUMU ======================= -->
+  <section class="tab" id="tab-standings">
+    <div class="card"><h3 id="stTitle">Puan durumu</h3><p class="sub">football-data.co.uk sonuçlarından hesaplanmıştır</p>
+      <div class="scroll"><table class="tbl" id="stTbl"></table></div></div>
+  </section>
+
+  <!-- ======================= ELO ======================= -->
+  <section class="tab" id="tab-elo">
+    <div class="card"><h3>Güncel Elo sıralaması</h3><p class="sub">Bu sezonun takımları · son 30 gündeki değişim</p><div id="eloRank"></div></div>
+  </section>
+
+  <!-- ======================= TAKIM ======================= -->
+  <section class="tab" id="tab-team">
+    <div class="card"><label class="sub" style="display:block">Takım seç</label><select id="teamSel" style="max-width:360px"></select></div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card"><h3>Son 10 maç</h3><p class="sub">En yeni en üstte</p><div id="tLast"></div></div>
+      <div class="grid">
+        <div class="card"><h3>Sezon istatistikleri</h3><p class="sub" id="tSeasonSub"></p><div id="tSeason" class="rows"></div></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Elo tarihçesi</h3><p class="sub">Son 10 sezon</p><div class="chart" id="tElo"></div></div>
+  </section>
+
+  <!-- ======================= MODEL ======================= -->
+  <section class="tab" id="tab-model">
+    <div class="card"><h3>Test sonuçları</h3><p class="sub" id="mSub"></p><div class="scroll"><table class="tbl" id="mTbl"></table></div>
+      <p class="note">Doğruluk ↑ daha iyi; Log loss, Brier ve RPS ↓ daha iyi. Bahis şirketi oranları modele girdi olarak verilmez, yalnızca üst sınır referansıdır.</p></div>
+    <div class="grid g3" style="margin-top:16px">
+      <div class="card"><h3>Karışıklık matrisi</h3><p class="sub">Topluluk modeli, test seti</p><div id="conf"></div></div>
+      <div class="card"><h3>Kalibrasyon</h3><p class="sub">Tahmin edilen olasılık ile gerçekleşen oran</p><div class="chart" id="calib"></div></div>
+      <div class="card"><h3>Özellik önemi</h3><p class="sub">Permütasyon önemi (log loss artışı)</p><div id="imp"></div></div>
+    </div>
+    <div class="card method" style="margin-top:16px" id="method"></div>
+  </section>
+
+  <footer>MatchPulse AI · Marmara Üniversitesi · Veri Bilimi ve Uygulamalı Makine Öğrenmesi · Veri: football-data.co.uk · Tahminler olasılıksaldır, bahis tavsiyesi değildir.</footer>
+</div>
+<div class="tip" id="tip"></div>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
