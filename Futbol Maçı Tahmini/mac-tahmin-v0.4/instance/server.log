@@ -1,0 +1,45 @@
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:5002
+Press CTRL+C to quit
+127.0.0.1 - - [24/Dec/2026 17:30:46] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:30:46] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:43] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:43] "GET / HTTP/1.1" 302 -
+127.0.0.1 - - [24/Dec/2026 17:31:43] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:43] "GET /static/style.css HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:43] "GET /favicon.ico HTTP/1.1" 302 -
+127.0.0.1 - - [24/Dec/2026 17:31:43] "GET /login HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "POST /login HTTP/1.1" 302 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET / HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/style.css HTTP/1.1" 304 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/app.js HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /api/info HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /favicon.ico HTTP/1.1" 404 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /api/teams HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /api/history HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /api/metrics HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /api/standings HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Alanyaspor.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Amedspor.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Gaziantep.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Galatasaray.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Besiktas.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Kocaelispor.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Trabzonspor.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /api/predict?home=Galatasaray&away=Fenerbahce HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Fenerbahce.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Eyupspor.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Rizespor.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Samsunspor.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Kasimpasa.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Buyuksehyr.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:52] "GET /static/logos/Erzurumspor.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:55] "GET /api/history HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:59] "GET /api/standings HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:59] "GET /static/logos/Goztep.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:59] "GET /static/logos/Genclerbirligi.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:59] "GET /static/logos/Konyaspor.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:31:59] "GET /static/logos/Corum.png HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:32:00] "GET /api/elo HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:32:01] "GET /api/team/Galatasaray HTTP/1.1" 200 -
+127.0.0.1 - - [24/Dec/2026 17:32:01] "GET /api/metrics HTTP/1.1" 200 -
