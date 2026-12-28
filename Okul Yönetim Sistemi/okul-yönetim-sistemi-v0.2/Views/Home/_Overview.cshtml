@@ -1,0 +1,34 @@
+@model DataTable
+@{
+    bool admin=User.IsInRole("Admin"), teacher=User.IsInRole("Öğretim Görevlisi");
+    var rows=Model.AsEnumerable();
+    var upcoming=rows.Where(r=>!r.IsNull("Sonraki")).OrderBy(r=>r["Sonraki"]).FirstOrDefault();
+    var stats=admin
+        ? new[]{("Öğrenci",((DataTable)ViewBag.Students).Rows.Count),("Öğretim görevlisi",((DataTable)ViewBag.Teachers).Rows.Count),("Ders",rows.Count())}
+        : teacher
+        ? new[]{("Ders",rows.Count()),("Ders kaydı",rows.Sum(r=>(int)r["Kisi"])),("Eksik not",rows.Sum(r=>(int)r["Eksik"]))}
+        : new[]{("Ders",rows.Count()),("AKTS",rows.Sum(r=>(int)r["AKTS"])),("Devamsızlık (sa.)",rows.Sum(r=>r.Field<int?>("Devam")??0))};
+}
+<div class="metrics">
+@foreach(var (label,value) in stats){
+    <div><b>@value</b><span>@label</span></div>
+}
+</div>
+@if(admin){
+<div class="actions"><a href="#yeni-ogrenci">＋ Öğrenci ekle</a><a href="#yeni-ders">＋ Ders ekle</a><a href="#gunluk">İşlem geçmişi</a></div>
+}else{
+@if(upcoming!=null){
+<a class="next" href="/?id=@upcoming["Id"]"><span><small>Sıradaki sınav</small><b>@upcoming["Ad"]</b></span>
+<time>@(((DateTime)upcoming["Sonraki"]).ToString("dd MMM · HH:mm",new System.Globalization.CultureInfo("tr-TR")))</time></a>
+}
+@if(!teacher){
+<section id="sonuclar">
+<h2>Sınav sonuçlarım</h2>
+@if(ViewBag.Results.Rows.Count==0){<p>Henüz açıklanmış not yok.</p>}
+@foreach(DataRow result in ViewBag.Results.Rows){
+<a class="result" href="/?id=@result["Id"]"><span>@result["Ad"]<small>@result["Tur"] · @(((DateTime)result["Tarih"]).ToString("dd.MM.yyyy"))</small></span>
+<b>@(((decimal)result["Puan"]).ToString("0.##"))</b></a>
+}
+</section>
+}
+}

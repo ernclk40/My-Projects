@@ -1,0 +1,128 @@
+@model DataTable
+@{
+    bool admin=User.IsInRole("Admin"), staff=admin||User.IsInRole("Öğretim Görevlisi");
+    DataRow? course=ViewBag.Course;
+    string[] days={"","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi","Pazar"};
+    var role=User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+}
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kampüs • Öğrenci Bilgi Sistemi</title><link rel="stylesheet" href="/site.css" asp-append-version="true"></head>
+<body class="panel"><header><nav><a href="/"><partial name="_Brand"/></a><a href="/#dersler">Dersler</a>@if(!staff){<a href="/#sonuclar">Notlar</a>}<a href="/#program">Program</a><a href="/#haber">Duyurular</a>
+@if(admin){<a href="/#yonetim">Yönetim</a>}
+<div class="identity"><b>@User.Identity?.Name</b><small>@role</small></div>
+<form asp-action="Cikis" method="post"><button>Çıkış</button></form></nav></header>
+<main>
+
+@if(TempData["Info"] is string info){<section role="status">@info</section>}
+@if(course==null){
+<div class="banner"><small>@DateTime.Today.ToString("dd MMMM yyyy, dddd",new System.Globalization.CultureInfo("tr-TR"))</small>
+<h1>Merhaba, @User.Identity?.Name?.Split(' ')[0]</h1>
+<span>@(admin?"Yönetim paneli":staff?"Öğretim görevlisi paneli":"Öğrenci paneli")</span></div>
+<partial name="_Overview" model="Model"/>
+<div class="title" id="dersler"><h2>@(admin?"Tüm dersler":"Derslerim")</h2><input type="search" placeholder="Ders adı veya kodu ara" aria-label="Ders ara" id="search"></div>
+<div class="grid">
+@foreach(DataRow d in Model.Rows){
+<a class="card" href="/?id=@d["Id"]"><div class="chips"><b>@d["Kod"]</b> @d["AKTS"] AKTS <span>↗</span></div>
+<h2>@d["Ad"]</h2>@if(staff && !admin){
+<span class="state">@((int)d["Eksik"]==0?"Süresi geçmiş eksik not yok":d["Eksik"]+" not bekliyor")</span>
+}else{@d["AdSoyad"]}<footer>@d["Yil"] @d["Donem"] <span>@(staff?d["Kisi"]+" öğrenci":(d.IsNull("Devam")?"0":d["Devam"])+" sa. devamsızlık")</span></footer></a>
+}
+</div>
+<p id="empty" hidden="@(Model.Rows.Count>0)">Gösterilecek ders yok.</p>
+<script>
+document.querySelector('#search').oninput=function(){
+ let count=0;
+ for(const card of document.querySelectorAll('.card')){
+ card.hidden=!card.textContent.toLocaleLowerCase('tr').includes(this.value.trim().toLocaleLowerCase('tr'));
+ if(!card.hidden)count++;
+ }
+ document.querySelector('#empty').hidden=count>0;
+}
+</script>
+<div class="split"><section id="program"><h2>Haftalık program</h2>
+@foreach(DataRow p in ViewBag.Program.Rows){
+<article class="lesson"><small>@days[(int)p["Gun"]] · @p["Baslangic"].ToString()!.Substring(0,5) – @p["Bitis"].ToString()!.Substring(0,5)</small>
+<p><b>@p["Ad"]</b> · @p["Yer"]</p></article>
+}</section>
+<section id="haber"><h2>Duyurular</h2>
+@if(staff){
+<details><summary>+ Duyuru yayımla</summary><form asp-action="Kaydet" method="post">
+<input name="ad" placeholder="Başlık" maxlength="120" required><textarea name="metin" placeholder="Tüm kullanıcılara mesaj" maxlength="1500" required></textarea><button name="islem" value="Duyuru">Yayımla</button></form></details>
+}
+@foreach(DataRow n in ViewBag.News.Rows){
+<article><small>@n["AdSoyad"] · @(((DateTime)n["Tarih"]).ToString("dd.MM.yyyy"))</small><h3>@n["Baslik"]</h3>@n["Icerik"]</article>
+}</section></div>
+@if(admin){
+<h2 id="yonetim">Yönetim</h2>
+<div class="split">
+@foreach(var type in new[]{"Öğrenci","Ders"}){
+<section id="@(type=="Ders"?"yeni-ders":"yeni-ogrenci")"><h3>@type ekle</h3><form asp-action="Kaydet" method="post">
+<input name="ad" placeholder="@(type=="Ders"?"Ders adı":"Ad soyad")" required maxlength="100">
+<input name="metin" placeholder="@(type=="Ders"?"Ders kodu":"Öğrenci no ve kullanıcı adı")" maxlength="20" required>
+<label>Bölüm<select name="bolum">@foreach(DataRow b in ViewBag.Departments.Rows){<option value="@b["Id"]">@b["Fakulte"] / @b["Ad"]</option>}</select></label>
+<label>@(type=="Ders"?"Öğretim görevlisi":"Danışman")<select name="hoca">@foreach(DataRow h in ViewBag.Teachers.Rows){<option value="@h["Id"]">@h["AdSoyad"]</option>}</select></label>
+@if(type=="Ders"){
+<select name="donem">@foreach(DataRow t in ViewBag.Terms.Rows){<option value="@t["Id"]">@t["Yil"] @t["Ad"]</option>}</select>
+<input type="number" name="deger" min="1" max="30" placeholder="AKTS" required>
+}else{<input type="password" name="parola" minlength="8" placeholder="İlk parola (en az 8 karakter)" required>}
+<button name="islem" value="@type">Kaydet</button></form></section>
+}</div>
+<section id="gunluk"><details><summary>Sistem günlüğü · Son 30 işlem</summary>
+@foreach(DataRow l in ViewBag.Logs.Rows){<article>@l["Tarih"] · @l["AdSoyad"] · @l["Islem"]</article>}
+</details></section>
+}
+}else{
+<a href="/">← Derslere dön</a>
+<h1>@course["Ad"]</h1><p>@course["Kod"] · @course["Bolum"] · @course["AdSoyad"] · @course["Yil"] @course["Donem"]</p>
+@if(staff){
+<div class="split">
+@if(admin){
+<section><h3>Derse öğrenci kaydet</h3>
+@if(ViewBag.Students.Rows.Count==0){<p>Bu derse kaydedilebilecek başka öğrenci yok.</p>}else{<form method="post" asp-action="Kaydet" asp-route-id="@course["Id"]">
+<select name="ogrenci">@foreach(DataRow s in ViewBag.Students.Rows){<option value="@s["Id"]">@s["Numara"] · @s["AdSoyad"]</option>}</select><button name="islem" value="Kayıt">Kaydet</button></form>}</section>
+}
+<section><h3>Sınav planla</h3><form method="post" asp-action="Kaydet" asp-route-id="@course["Id"]">
+<label>Sınav türü<input name="ad" placeholder="Vize, final, bütünleme…" maxlength="40" required></label><label>Tarih ve saat<input type="datetime-local" name="tarih" required></label><button name="islem" value="Sınav">Ekle</button></form></section>
+</div>}
+<section class="calendar"><h2>Sınav takvimi</h2>
+@if(ViewBag.Exams.Rows.Count==0){<p>Henüz sınav planlanmadı.</p>}
+@foreach(DataRow e in ViewBag.Exams.Rows){<article><b>@e["Tur"]</b> <time>@(((DateTime)e["Tarih"]).ToString("dd.MM.yyyy · HH:mm"))</time></article>}
+</section>
+<h2>@(staff?"Öğrenci listesi":"Notlarım ve devamsızlığım")</h2>
+@if(staff){
+<input type="search" aria-label="Öğrenci ara" placeholder="Ad veya öğrenci numarası ara" id="find">
+<p id="none" hidden="@(ViewBag.People.Rows.Count>0)">Öğrenci bulunamadı.</p>
+}
+@foreach(DataRow s in ViewBag.People.Rows){
+<section class="student" id="ogrenci-@s["OgrenciId"]"><h3>@s["AdSoyad"] <small>@s["Numara"]</small></h3>
+@foreach(DataRow e in ViewBag.Exams.Rows){
+var grade=((DataTable)ViewBag.Grades).Select($"OgrenciId={s["OgrenciId"]} AND SinavId={e["Id"]}").FirstOrDefault();
+<article><div class="score">@e["Tur"] <b class="@(grade==null?"pending":"published")">@(grade==null?"Açıklanmadı":((decimal)grade["Puan"]).ToString("0.##")+" / 100")</b></div>
+@if(staff){
+<form class="row" method="post" asp-action="Kaydet" asp-route-id="@course["Id"]">
+<input type="hidden" name="ogrenci" value="@s["OgrenciId"]"><input type="hidden" name="sinav" value="@e["Id"]">
+<input type="number" name="deger" min="0" max="100" required aria-label="Sınav puanı" placeholder="0–100"><button name="islem" value="Not">Notu kaydet</button></form>
+}</article>}
+<p>Toplam devamsızlık · @s["Saat"] saat</p>
+@if(staff){
+<form class="row" method="post" asp-action="Kaydet" asp-route-id="@course["Id"]">
+<input type="hidden" name="ogrenci" value="@s["OgrenciId"]"><input type="date" name="tarih" aria-label="Devamsızlık tarihi" value="@DateTime.Today.ToString("yyyy-MM-dd")" required>
+<input type="number" name="deger" min="1" max="12" required aria-label="Devamsızlık saati" placeholder="Saat"><button name="islem" value="Devamsızlık">Günlük toplamı kaydet</button></form>
+}</section>}
+}
+</main>
+<script>
+const findStudent=document.querySelector('#find');
+if(findStudent) findStudent.oninput=function(){
+ let visible=0;
+ for(const entry of document.querySelectorAll('.student')){
+  entry.hidden=!entry.querySelector('h3').textContent.toLocaleLowerCase('tr').includes(this.value.trim().toLocaleLowerCase('tr'));
+  if(!entry.hidden)visible++;
+ }
+ document.querySelector('#none').hidden=visible>0;
+};
+function openLog(){
+ if(location.hash==='#gunluk') document.querySelector('#gunluk details')?.setAttribute('open','');
+}
+addEventListener('hashchange',openLog);
+openLog();
+</script></body></html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kampüs • Giriş</title><link rel="stylesheet" href="/site.css" asp-append-version="true">
+</head>
+<body class="login">
+<aside><partial name="_Brand"/>
+<div class="headline">Öğrenci Bilgi<br>Sistemi</div>
+</aside>
+<main>
+<partial name="_Brand"/>
+<h1>Hoş geldiniz</h1>
+<p>Devam etmek için Kampüs hesabınıza giriş yapın.</p>
+<form method="post" asp-action="Giris">
+<label>Kullanıcı adı
+<span class="field"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0116 0v2"/></svg>
+<input name="hesap" placeholder="Kullanıcı adınız" autocomplete="username" required></span></label>
+<label>Parola
+<span class="field"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0110 0v3m-5 4v3"/></svg>
+<input type="password" name="sifre" placeholder="Parolanız" autocomplete="current-password" required>
+<button type="button" id="eye" aria-label="Parolayı göster" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+@if(ViewBag.Error!=null){<div role="alert">@ViewBag.Error</div>}
+<button class="enter">Giriş yap <span>→</span></button>
+</form>
+<div class="divider">Demo hesapları</div>
+<div class="roles">
+<button data-user="ogrenci"><svg viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v8"/></svg>Öğrenci</button>
+<button data-user="hoca"><svg viewBox="0 0 24 24"><path d="M2 5q5-2 10 1 5-3 10-1v14q-5-2-10 1-5-3-10-1Zm10 1v14"/></svg>Öğretim Görevlisi</button>
+<button data-user="admin"><svg viewBox="0 0 24 24"><path d="m12 2 8 3v7q0 6-8 10-8-4-8-10V5zM8 12l3 3 5-6"/></svg>Admin</button>
+</div>
+<small>Giriş bilgilerini doldurmak için bir rol seçin.</small>
+</main>
+<script>
+const form=document.forms[0], eye=document.querySelector('#eye');
+eye.onclick=()=>{
+ const show=form.sifre.type==='password';
+ form.sifre.type=show?'text':'password';
+ eye.setAttribute('aria-pressed',show);
+ eye.setAttribute('aria-label',show?'Parolayı gizle':'Parolayı göster');
+};
+for(const button of document.querySelectorAll('[data-user]')){
+ button.onclick=()=>{
+ form.hesap.value=button.dataset.user;
+ form.sifre.value='Kampus!26';
+ document.querySelector('.enter').focus();
+ };
+}
+</script></body></html>
