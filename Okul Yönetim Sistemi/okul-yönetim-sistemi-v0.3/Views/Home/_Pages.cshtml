@@ -1,0 +1,74 @@
+@model DataTable
+@{
+var tr=System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+string pageName=ViewBag.Page;
+bool staff=!User.IsInRole("Öğrenci");
+string[] days={"","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi","Pazar"};
+}
+@if(pageName=="program"){
+<div class="week">
+@for(int i=1;i<=7;i++){
+var lessons=((DataTable)ViewBag.Program).Select("Gun="+i,"Baslangic");
+if(i>5 && lessons.Length==0){continue;}
+<section class="@(i==((int)DateTime.Today.DayOfWeek+6)%7+1?"currentDay":"")"><h3>@days[i] @if(i==((int)DateTime.Today.DayOfWeek+6)%7+1){<small>Bugün</small>}</h3>
+@if(lessons.Length==0){<small>Ders yok</small>}
+@foreach(var p in lessons){
+<a href="/panel/dersler?id=@p["DersId"]"><small>@p["Baslangic"].ToString()!.Substring(0,5) – @p["Bitis"].ToString()!.Substring(0,5)</small><b>@p["Ad"]</b>@p["Yer"]</a>
+}</section>
+}
+</div>
+}
+@if(pageName=="sinavlar"){
+foreach(var future in new[]{true,false}){
+IEnumerable<DataRow> list=((DataTable)ViewBag.Schedule).AsEnumerable().Where(x=>((DateTime)x["Tarih"]>=DateTime.Now)==future);
+if(!future){list=list.Reverse();}
+<section class="examList @(future?"upcoming":"past")"><h2>@(future?"Yaklaşan sınavlar":"Geçmiş sınavlar")</h2>
+@if(!list.Any()){<p>Sınav yok.</p>}
+@foreach(DataRow x in list){
+var date=(DateTime)x["Tarih"];
+@if(staff){<a class="result" href="/panel/sinavlar?id=@x["DersId"]"><span>@x["Ad"] · @x["Tur"]</span><time>@date.ToString("dd.MM.yyyy · HH:mm")</time></a>}
+else{
+<a class="examItem" href="/panel/sinavlar?id=@x["DersId"]">
+<time datetime="@date.ToString("s")"><strong>@date.ToString("dd")</strong>@date.ToString("MMM",tr)</time>
+<span>@x["Ad"]<small>@x["Tur"] · @date.ToString("ddd, HH:mm",tr) · @date.Year</small></span>
+<svg><use href="#i-arrow"/></svg></a>
+}
+}</section>
+}}
+@if(pageName=="notlar" && !staff){
+<section class="records"><h2><svg><use href="#i-notlar"/></svg>Açıklanan notlar</h2>
+@if(ViewBag.Results.Rows.Count==0){<p>Henüz sonuç yok.</p>}
+@foreach(DataRow r in ViewBag.Results.Rows){
+<a class="result" href="/panel/notlar?id=@r["Id"]"><span>@r["Ad"]<small>@r["Tur"] · @(((DateTime)r["Tarih"]).ToString("dd MMM yyyy",tr))</small></span><b>@(((decimal)r["Puan"]).ToString("0.##",tr))<span> / 100</span></b></a>
+}</section>
+}
+@if(pageName=="devam" && !staff){
+<section class="records attendance"><h2><svg><use href="#i-devam"/></svg>Toplam @Model.AsEnumerable().Sum(r=>r.Field<int?>("Devam")??0) saat</h2>
+@if(Model.Rows.Count==0){<p>Kayıtlı dersiniz yok.</p>}
+@foreach(DataRow d in Model.Rows){
+var hours=d.Field<int?>("Devam")??0;
+<a class="result" href="/panel/devam?id=@d["Id"]"><span>@d["Ad"]<small>@d["Kod"]</small></span><b class="@(hours>0?"absent":"")">@hours saat</b></a>
+}</section>
+}
+@if(pageName=="kayit"){
+var pending=!staff && ((DataTable)ViewBag.Requests).Select("Secmeli=1 AND Durum=0").Length>0;
+@if(!staff){<div class="enrol"><svg><use href="#i-dersler"/></svg><span>Kayıtlı derslerim<small>2026–2027 Güz</small></span><b>@Model.Rows.Count ders · @Model.AsEnumerable().Sum(r=>r.Field<int>("AKTS")) AKTS</b></div>}
+<section class="requests"><h2>@(staff?"Bekleyen talepler":"Seçilebilir dersler")</h2>
+@if(ViewBag.Requests.Rows.Count==0){<div class="blank"><svg><use href="#i-kayit"/></svg><p>@(staff?"Onay bekleyen ders talebi yok.":"Seçilebilecek başka ders yok.")</p></div>}
+@foreach(DataRow r in ViewBag.Requests.Rows){
+<article><h3><small>@r["Kod"]</small> @r["Ad"]</h3>
+<form asp-action="Talep" method="post" class="row">
+@if(staff){
+<input type="hidden" name="ders" value="@r["DersId"]"><input type="hidden" name="ogrenci" value="@r["OgrenciId"]">
+<span>@r["Numara"] · @r["AdSoyad"]</span><button name="karar" value="1">Onayla</button><button name="karar" value="2">Reddet</button>
+}else{
+<span>@((bool)r["Secmeli"]?"Seçmeli":"Zorunlu") · @r["AKTS"] AKTS</span>
+<input type="hidden" name="ders" value="@r["Id"]">
+@if(!r.IsNull("Durum") && (byte)r["Durum"]==0){<span class="pending">Onay bekliyor</span><button name="karar" value="3">Talebi geri çek</button>}
+else if(pending && (bool)r["Secmeli"]){<small>Başka bir seçmeli için önce bekleyen talebi geri çekin.</small>}
+else{<button name="karar" value="0">@(r.IsNull("Durum")?"Danışmana gönder":"Reddedildi · Tekrar gönder")</button>}
+}
+</form></article>
+}
+</section>
+}

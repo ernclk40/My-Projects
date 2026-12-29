@@ -1,0 +1,25 @@
+@model DataTable
+@{
+    bool admin=User.IsInRole("Admin"), teacher=User.IsInRole("Öğretim Görevlisi");
+    var rows=Model.AsEnumerable();
+    var upcoming=rows.Where(r=>!r.IsNull("Sonraki")).OrderBy(r=>r["Sonraki"]).FirstOrDefault();
+    var stats=admin
+        ? new[]{("Öğrenci",(int)ViewBag.Summary["Ogrenci"]),("Akademisyen",(int)ViewBag.Summary["Hoca"]),("Güz dersi",(int)ViewBag.Summary["Ders"]),("Akademik birim",(int)ViewBag.Summary["Birim"]),("Program",(int)ViewBag.Summary["Bolum"]),("Sınıf",(int)ViewBag.Summary["Sinif"])}
+        : teacher
+        ? new[]{("Ders",rows.Count()),("Ders kaydı",rows.Sum(r=>(int)r["Kisi"])),("Eksik not",rows.Sum(r=>(int)r["Eksik"]))}
+        : new[]{("Ders",rows.Count()),("AKTS",rows.Sum(r=>(int)r["AKTS"])),("Devamsızlık (sa.)",rows.Sum(r=>r.Field<int?>("Devam")??0))};
+}
+<div class="metrics">
+@foreach(var (label,value) in stats){
+    var icon=label switch{"Öğrenci" or "Ders kaydı"=>"ogrenciler","Akademisyen"=>"kadro","Sınıf" or "Program"=>"program","Akademik birim"=>"birimler","AKTS" or "Eksik not"=>"notlar","Devamsızlık (sa.)"=>"devam",_=>"dersler"};
+    <div><i><svg><use href="#i-@icon"/></svg></i><b>@value.ToString("N0",new System.Globalization.CultureInfo("tr-TR"))</b><span>@label</span></div>
+}
+</div>
+@if(admin){
+<div class="actions"><a href="/panel/birimler">Birimleri yönet</a><a href="/panel/ogrenciler">Öğrenci listesi</a><a href="/panel/ekle">＋ Ders ekle</a><a href="/panel/gunluk">İşlem geçmişi</a></div>
+}else{
+@if(upcoming!=null){
+<a class="next" href="/panel/sinavlar?id=@upcoming["Id"]"><svg><use href="#i-sinavlar"/></svg><span><small>Sıradaki sınav</small><b>@upcoming["Ad"]</b></span>
+<time>@(((DateTime)upcoming["Sonraki"]).ToString("dd MMM · HH:mm",new System.Globalization.CultureInfo("tr-TR")))</time><svg><use href="#i-arrow"/></svg></a>
+}
+}

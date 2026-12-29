@@ -1,0 +1,214 @@
+@model DataTable
+@{
+    bool admin=User.IsInRole("Admin"), staff=admin||User.IsInRole("Öğretim Görevlisi");
+    DataRow? course=ViewBag.Course;
+    string[] days={"","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi","Pazar"};
+    string current=ViewBag.Page;
+    var menu=(Dictionary<string,string>)ViewBag.Menu;
+    var role=User.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+}
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>@menu[current] • Kampüs</title><link rel="stylesheet" href="/site.css" asp-append-version="true"><link rel="stylesheet" href="/portal.css" asp-append-version="true"></head>
+<body class="panel @(staff?"staff":"learner")"><partial name="_Icons"/>
+<aside id="rail"><a href="/"><partial name="_Brand"/></a>
+<small>Bilgi Yönetim Sistemi</small>
+@foreach(var item in menu.OrderBy(x=>x.Key=="profil"?2:x.Key=="gecmis"?1:0)){
+@if(item.Key is "anasayfa" or "ogrenciler" or "profil"){<div class="group">@(item.Key=="anasayfa"?"Menü":item.Key=="profil"?"Hesap":"Yönetim")</div>}
+<a class="@(current==item.Key?"active":"")" aria-current="@(current==item.Key?"page":null)" href="/panel/@item.Key"><svg><use href="#i-@item.Key"/></svg>@item.Value</a>
+}
+</aside>
+<button id="shade" aria-label="Menüyü kapat"></button>
+<header><button type="button" id="toggle" aria-controls="rail" aria-label="Menüyü aç veya kapat"><svg><use href="#i-toggle"/></svg></button>
+<b class="crumb">@menu[current]</b>
+<a class="bell" aria-label="Duyurular" href="/panel/duyurular"><svg><use href="#i-duyurular"/></svg></a>
+<a class="who" href="/panel/profil"><span class="avatar">@string.Concat((User.Identity?.Name??"").Split(' ',StringSplitOptions.RemoveEmptyEntries).Take(2).Select(w=>w[0]))</span><span><b>@User.Identity?.Name</b><small>@role</small></span></a>
+<form asp-action="Cikis" method="post"><button aria-label="Çıkış" title="Çıkış"><svg><use href="#i-exit"/></svg></button></form></header>
+<script>
+const toggle=document.querySelector('#toggle'),mobile=matchMedia('(max-width:960px)');
+function rail(open){
+ document.body.classList.toggle('expanded',open===mobile.matches);
+ toggle.setAttribute('aria-expanded',String(open));
+ document.querySelector('#rail').inert=!open;
+}
+toggle.onclick=()=>rail(toggle.getAttribute('aria-expanded')!=='true');
+document.querySelector('#shade').onclick=()=>rail(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')rail(false)});
+mobile.onchange=()=>rail(!mobile.matches);rail(!mobile.matches);
+</script>
+<main>
+@if(TempData["Info"] is string info){<section role="status">@info</section>}
+@if(current=="anasayfa" && course==null){
+<div class="banner"><small>@DateTime.Today.ToString("dd MMMM yyyy, dddd",new System.Globalization.CultureInfo("tr-TR"))</small>
+<h1>Merhaba, @User.Identity?.Name?.Split(' ')[0]<em>.</em></h1>
+<span>2026–2027 Güz · @role</span></div>
+<partial name="_Overview" model="Model"/>
+
+<div class="split overview">
+@if(admin){
+<section><h2><svg><use href="#i-birimler"/></svg>Öğrenci dağılımı</h2>
+@{var peak=((DataTable)ViewBag.Units).AsEnumerable().GroupBy(x=>x["Fakulte"]).Max(g=>g.Sum(r=>(int)r["Kisi"]));}
+@foreach(var g in ((DataTable)ViewBag.Units).AsEnumerable().GroupBy(x=>x["Fakulte"]).OrderByDescending(g=>g.Sum(r=>(int)r["Kisi"])).Take(6)){
+<a class="result distribution" href="/panel/birimler">@g.Key <b>@g.Sum(r=>(int)r["Kisi"]).ToString("N0",new System.Globalization.CultureInfo("tr-TR"))</b><i style="--pct:@(100*g.Sum(r=>(int)r["Kisi"])/Math.Max(1,peak))%"></i></a>
+}</section>
+}else{
+<section><h2><svg><use href="#i-program"/></svg>Bugünkü dersler</h2>
+@{var today=((DataTable)ViewBag.Program).Select("Gun="+(((int)DateTime.Today.DayOfWeek+6)%7+1));}
+@if(today.Length==0){<p>Bugün ders yok.</p>}
+@foreach(var p in today){<a class="slot" href="/panel/program"><time>@p["Baslangic"].ToString()!.Substring(0,5)<small>@p["Bitis"].ToString()!.Substring(0,5)</small></time><span>@p["Ad"]<small>@p["Yer"]</small></span></a>}
+<a class="more" href="/panel/program">Haftalık program →</a>
+</section>}
+<section><h2><svg><use href="#i-duyurular"/></svg>Son duyurular</h2>
+@foreach(var n in ((DataTable)ViewBag.News).AsEnumerable().Take(3)){<a class="news" href="/panel/duyurular"><time>@(((DateTime)n["Tarih"]).ToString("dd MMM",new System.Globalization.CultureInfo("tr-TR")))</time><span>@n["Baslik"] <small>@n["AdSoyad"]</small></span></a>}
+</section></div>
+}else{
+<h1>@menu[current]</h1>
+<partial name="_Campus"/>
+@if(course==null){
+@if(current=="dersler" || staff && (current=="notlar" || current=="devam" || current=="sinavlar")){
+<div class="title" id="dersler"><h2>@(staff?"Ders seçin":Model.Rows.Count+" ders · "+Model.AsEnumerable().Sum(r=>r.Field<int>("AKTS"))+" AKTS")</h2><input type="search" placeholder="Ders adı veya kodu ara" aria-label="Ders ara" id="search"></div>
+<div class="grid @(staff && current!="dersler"?"quickCourses":"")">
+@foreach(DataRow d in Model.Rows){
+<a class="card" href="/panel/@(current)?id=@d["Id"]"><div class="chips"><b>@d["Kod"]</b> @d["AKTS"] AKTS <span>↗</span></div>
+<h2>@d["Ad"]</h2><small>@d["Yariyil"]. yarıyıl · @((bool)d["Secmeli"]?"Seçmeli":"Zorunlu")</small><br>@if(staff && !admin){
+<span class="state">@((int)d["Eksik"]==0?"Bekleyen not yok":d["Eksik"]+" not bekliyor")</span>
+}else{@d["AdSoyad"]}<footer>@d["Yil"] @d["Donem"] <span>@(staff?d["Kisi"]+" öğrenci":(d.IsNull("Devam")?"0":d["Devam"])+" sa. devamsızlık")</span></footer></a>
+}
+</div>
+<p id="empty" hidden="@(Model.Rows.Count>0)">Gösterilecek ders yok.</p>
+<script>
+document.querySelector('#search').oninput=function(){
+ let count=0;
+ for(const card of document.querySelectorAll('.card')){
+ card.hidden=!card.textContent.toLocaleLowerCase('tr').includes(this.value.trim().toLocaleLowerCase('tr'));
+ if(!card.hidden)count++;
+ }
+ document.querySelector('#empty').hidden=count>0;
+}
+</script>
+
+}
+@if(current=="duyurular"){
+<section id="haber">
+@if(staff){
+<details><summary>+ Duyuru yayımla</summary><form asp-action="Kaydet" method="post">
+<input name="ad" placeholder="Başlık" maxlength="120" required><textarea name="metin" placeholder="Tüm kullanıcılara mesaj" maxlength="1500" required></textarea><button name="islem" value="Duyuru">Yayımla</button></form></details>
+}
+@foreach(DataRow n in ViewBag.News.Rows){
+<article><small>@n["AdSoyad"] · @(((DateTime)n["Tarih"]).ToString("dd.MM.yyyy"))</small><h3>@n["Baslik"]</h3>@n["Icerik"]</article>
+}</section>
+}
+@if(admin && (current=="ekle" || current=="ogrenciler")){
+@if(current=="ogrenciler"){<section class="roster"><h2>Öğrenci listesi <small>@ViewBag.Students.Rows.Count / 40</small></h2><a href="#yeni-ogrenci">＋ Öğrenci ekle</a><input type="search" placeholder="Ad veya numara ara" aria-label="Öğrenci ara" id="find">@foreach(DataRow o in ViewBag.Students.Rows){<article class="person"><svg><use href="#i-profil"/></svg><span>@o["AdSoyad"]<small>@o["Numara"]</small></span></article>}</section>}
+var type=current=="ekle"?"Ders":"Öğrenci";
+<section id="@(type=="Ders"?"yeni-ders":"yeni-ogrenci")"><h3>@(type=="Ders"?"Ders bilgileri":"Öğrenci ekle")</h3><form asp-action="Kaydet" method="post">
+<input type="hidden" name="sinif" value="@ViewBag.Selected["SinifId"]">
+<label>@(type=="Ders"?"Ders adı":"Ad soyad")<input name="ad" placeholder="@(type=="Ders"?"Ders adı":"Ad soyad")" required maxlength="100"></label>
+<label>@(type=="Ders"?"Ders kodu":"Öğrenci numarası")<input name="metin" placeholder="@(type=="Ders"?"Ders kodu":"Öğrenci no ve kullanıcı adı")" maxlength="20" required></label>
+<input type="hidden" name="bolum" value="@ViewBag.Selected["Id"]">
+<label>@(type=="Ders"?"Öğretim görevlisi":"Danışman")<select name="hoca">@foreach(DataRow h in ViewBag.Teachers.Rows){<option value="@h["Id"]">@h["AdSoyad"]</option>}</select></label>
+@if(type=="Ders"){
+<label>Ders türü<select name="secmeli"><option value="false">Zorunlu</option><option value="true">Seçmeli</option></select></label><label>Dönem<select name="donem">@foreach(DataRow t in ViewBag.Terms.Rows){<option value="@t["Id"]">@t["Yil"] @t["Ad"]</option>}</select></label>
+<label>AKTS<input type="number" name="deger" min="1" max="30" placeholder="1–30" required></label>
+}else{<input type="password" name="parola" minlength="8" placeholder="İlk parola (en az 8 karakter)" required>}
+<button name="islem" value="@type">Kaydet</button></form></section>
+
+}
+@if(current=="gunluk"){
+<section id="gunluk"><h2>Son 30 işlem</h2>
+@foreach(DataRow l in ViewBag.Logs.Rows){<article class="person"><svg><use href="#i-gunluk"/></svg><span><b>@l["AdSoyad"]</b><small>@(((DateTime)l["Tarih"]).ToString("dd.MM.yyyy · HH:mm"))</small>@l["Islem"]</span></article>}
+</section>
+}
+<partial name="_Pages" model="Model"/>
+}else{
+<a href="/panel/@current">← Listeye dön</a>
+<section class="courseHead"><h2>@course["Ad"]</h2><p>@course["Kod"] · @course["Bolum"] · @course["AdSoyad"] · @course["Yil"] @course["Donem"]</p>
+<div class="actions">@if(!staff){<a class="@(current=="dersler"?"chosen":"")" href="/panel/dersler?id=@course["Id"]">Ders</a>}<a class="@(current=="sinavlar"?"chosen":"")" href="/panel/sinavlar?id=@course["Id"]">Sınavlar</a><a class="@(current=="notlar"?"chosen":"")" href="/panel/notlar?id=@course["Id"]">Notlar</a><a class="@(current=="devam"?"chosen":"")" href="/panel/devam?id=@course["Id"]">Devamsızlık</a></div></section>
+@if(current=="dersler"){
+<section><h3>Ders bilgileri</h3>@course["Yariyil"]. yarıyıl · @((bool)course["Secmeli"]?"Seçmeli":"Zorunlu") · @course["AKTS"] AKTS · @course["Kisi"] öğrenci</section>
+@if(!staff){
+var sessions=((DataTable)ViewBag.Program).Select("DersId="+course["Id"]);
+<section class="records"><h2><svg><use href="#i-program"/></svg>Ders saatleri</h2>
+@if(sessions.Length==0){<p>Henüz ders saati belirlenmedi.</p>}
+@foreach(var item in sessions){
+<a class="result" href="/panel/program"><span>@days[(int)item["Gun"]]<small>@item["Baslangic"].ToString()!.Substring(0,5) – @item["Bitis"].ToString()!.Substring(0,5)</small></span><b>@item["Yer"]</b></a>
+}
+</section>
+}
+@if(admin){
+<section><h3>Derse öğrenci kaydet</h3>
+@if(ViewBag.Students.Rows.Count==0){<p>Bu derse kaydedilebilecek başka öğrenci yok.</p>}else{<form method="post" asp-action="Kaydet" asp-route-id="@course["Id"]">
+<select name="ogrenci">@foreach(DataRow s in ViewBag.Students.Rows){<option value="@s["Id"]">@s["Numara"] · @s["AdSoyad"]</option>}</select><button name="islem" value="Kayıt">Kaydet</button></form>}</section>
+}}
+@if(current=="sinavlar"){
+@if(staff){
+<section><h3>Sınav planla</h3><form method="post" asp-action="Kaydet" asp-route-id="@course["Id"]">
+<label>Sınav türü<input name="ad" placeholder="Vize, final, bütünleme…" maxlength="40" required></label><label>Tarih ve saat<input type="datetime-local" name="tarih" required></label><button name="islem" value="Sınav">Ekle</button></form></section>
+}
+<section class="calendar"><h2>Sınav takvimi</h2>
+@if(ViewBag.Exams.Rows.Count==0){<p>Henüz sınav planlanmadı.</p>}
+@foreach(DataRow e in ViewBag.Exams.Rows){<article><b>@e["Tur"]</b> <time>@(((DateTime)e["Tarih"]).ToString("dd.MM.yyyy · HH:mm"))</time></article>}
+</section>
+
+}
+@if(current=="notlar" || current=="devam"){
+@if(staff){<h2>Öğrenci listesi</h2>}
+@if(staff){
+<input type="search" aria-label="Öğrenci ara" placeholder="Ad veya öğrenci numarası ara" id="find">
+<p id="none" hidden="@(ViewBag.People.Rows.Count>0)">Öğrenci bulunamadı.</p>
+}
+@foreach(DataRow s in ViewBag.People.Rows){
+<section class="student" id="ogrenci-@s["OgrenciId"]">@if(staff){<h3>@s["AdSoyad"] <small>@s["Numara"]</small></h3>}else{<h3>@(current=="notlar"?"Sınav sonuçları":"Devamsızlık kayıtları")</h3>}
+@if(current=="notlar"){
+@if(ViewBag.Exams.Rows.Count==0){<p>Henüz sınav kaydı yok.</p>}
+@foreach(DataRow e in ViewBag.Exams.Rows){
+var grade=((DataTable)ViewBag.Grades).Select($"OgrenciId={s["OgrenciId"]} AND SinavId={e["Id"]}").FirstOrDefault();
+<article><div class="score">@e["Tur"] <b class="@(grade==null?"pending":"published")">@(grade==null?"Açıklanmadı":((decimal)grade["Puan"]).ToString("0.##")+" / 100")</b></div>
+@if(staff && (DateTime)e["Tarih"]<=DateTime.Now){
+<form class="row" method="post" asp-action="Kaydet" asp-route-id="@course["Id"]">
+<input type="hidden" name="ogrenci" value="@s["OgrenciId"]"><input type="hidden" name="sinav" value="@e["Id"]">
+<input type="number" name="deger" min="0" max="100" required aria-label="Sınav puanı" placeholder="0–100" value="@(grade==null?"":((decimal)grade["Puan"]).ToString("0"))"><button name="islem" value="Not">Notu kaydet</button></form>
+}</article>}
+}else{
+@foreach(var a in ((DataTable)ViewBag.Absences).Select($"OgrenciId={s["OgrenciId"]}")){
+<div class="result"><time>@(((DateTime)a["Tarih"]).ToString("dd.MM.yyyy"))</time> @a["Saat"] saat</div>}
+<p>@(!staff && (int)s["Saat"]==0?"Bu derste devamsızlığınız yok.":"Toplam devamsızlık · "+s["Saat"]+" saat")</p>
+@if(staff){
+<form class="row" method="post" asp-action="Kaydet" asp-route-id="@course["Id"]">
+<input type="hidden" name="ogrenci" value="@s["OgrenciId"]"><input type="date" name="tarih" aria-label="Devamsızlık tarihi" max="@DateTime.Today.ToString("yyyy-MM-dd")" value="@DateTime.Today.ToString("yyyy-MM-dd")" required>
+<input type="number" name="deger" min="0" max="12" required aria-label="Devamsızlık saati" placeholder="Saat"><button name="islem" value="Devamsızlık">Günlük toplamı kaydet</button></form><small>Seçilen günün kaydını kaldırmak için 0 girin.</small>
+}}</section>}
+}
+
+}}
+</main>
+<script>
+const findStudent=document.querySelector('#find');
+if(findStudent){
+ const rows=[...document.querySelectorAll('.roster article,section.student')];
+ const size=rows[0]?.matches('article')?10:5;
+ const bar=document.createElement('div');
+ bar.className='pager';
+ bar.innerHTML='<button type="button" aria-label="Önceki sayfa">←</button><span aria-live="polite"></span><button type="button" aria-label="Sonraki sayfa">→</button>';
+ findStudent.after(bar);
+ const [prev,status,next]=bar.children;
+ let page=0;
+ function render(){
+  const q=findStudent.value.trim().toLocaleLowerCase('tr');
+  const matches=rows.filter(row=>(row.querySelector('h3')||row).textContent.toLocaleLowerCase('tr').includes(q));
+  const start=page*size;
+  rows.forEach(row=>row.hidden=true);
+  matches.slice(start,start+size).forEach(row=>row.hidden=false);
+  prev.disabled=!page;next.disabled=start+size>=matches.length;
+  status.textContent=matches.length?(start+1)+'–'+Math.min(start+size,matches.length)+' / '+matches.length+' öğrenci':'Öğrenci bulunamadı';
+  const none=document.querySelector('#none');if(none)none.hidden=true;
+ }
+ function locate(){
+  const index=rows.findIndex(row=>row.id && '#'+row.id===location.hash);
+  findStudent.value='';page=Math.max(0,Math.floor(index/size));render();
+  if(index>=0)rows[index].scrollIntoView();
+ }
+ prev.onclick=()=>{page--;render();bar.scrollIntoView()};
+ next.onclick=()=>{page++;render();bar.scrollIntoView()};
+ findStudent.oninput=()=>{page=0;render()};
+ window.addEventListener('hashchange',locate);locate();
+}
+</script></body></html>

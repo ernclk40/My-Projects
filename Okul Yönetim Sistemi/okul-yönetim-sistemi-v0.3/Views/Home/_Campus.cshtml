@@ -1,0 +1,94 @@
+@using System.Globalization
+@{
+string tab=ViewBag.Page;
+bool admin=User.IsInRole("Admin");
+var tr=CultureInfo.GetCultureInfo("tr-TR");
+}
+@if(admin && tab is not ("birimler" or "anasayfa" or "gunluk" or "profil" or "kayit" or "duyurular" or "takvim") && ViewBag.Course==null){
+DataRow sel=ViewBag.Selected;
+<details class="scope"><summary><svg><use href="#i-birimler"/></svg><span><small>@sel["Fakulte"]</small>@sel["Ad"] · @sel["Seviye"]. sınıf</span><b>Değiştir</b></summary>
+<section class="filter">
+<label>Akademik birim<select id="fac">
+@foreach(DataRow f in ViewBag.Faculties.Rows){<option value="@f["Id"]" selected="@f["Id"].Equals(sel["FakulteId"])">@f["Ad"]</option>}
+</select></label>
+<label>Bölüm ve sınıf<select id="cls">
+@foreach(DataRow s in ViewBag.Units.Rows){<option data-f="@s["FakulteId"]" value="@s["SinifId"]" selected="@s["SinifId"].Equals(sel["SinifId"])">@s["Ad"] · @s["Seviye"]. sınıf</option>}
+</select></label><button id="apply">Göster</button>
+</section></details>
+<script>
+const fac=document.querySelector('#fac'),cls=document.querySelector('#cls'),apply=document.querySelector('#apply');
+const units=Array.from(cls.options),initial=cls.value;
+function populate(){
+ cls.replaceChildren(...units.filter(o=>o.dataset.f===fac.value));
+ apply.disabled=!cls.length;
+}
+fac.onchange=populate;populate();cls.value=initial;
+apply.onclick=()=>location.href=location.pathname+'?sinif='+cls.value;
+</script>
+}
+@if(tab=="birimler"){
+var units=((DataTable)ViewBag.Units).AsEnumerable();
+<section class="directory"><details><summary>＋ Akademik birim ekle</summary><form class="row" method="post" asp-action="Birim"><input name="ad" required maxlength="120" placeholder="Birim adı"><button>Kaydet</button></form></details>
+<input type="search" id="unitSearch" placeholder="Fakülte veya program ara" aria-label="Birim ara"></section>
+@foreach(DataRow f in ViewBag.Faculties.Rows){
+var rows=units.Where(r=>r["FakulteId"].Equals(f["Id"]));
+<details class="unit"><summary>@f["Ad"] <small>@rows.Count(r=>(int)r["Seviye"]==1) program · @rows.Sum(r=>(int)r["Kisi"]) öğrenci</small></summary>
+<form method="post" asp-action="Birim" class="row"><input type="hidden" name="fakulte" value="@f["Id"]"><input name="ad" required maxlength="120" value="@f["Ad"]"><button>Adı güncelle</button></form>
+<form method="post" asp-action="Birim" class="row"><input type="hidden" name="fakulte" value="@f["Id"]"><input name="ad" maxlength="120" required placeholder="Yeni bölüm"><label>Süre (yıl)<input type="number" name="sure" min="2" max="6" value="4"></label><button name="yeni" value="1">Bölüm ekle</button></form>
+@foreach(var b in rows.GroupBy(r=>r["Id"])){
+<article><details><summary>@b.First()["Ad"]</summary><form method="post" asp-action="Birim" class="row"><input type="hidden" name="bolum" value="@b.Key"><input name="ad" maxlength="120" required value="@b.First()["Ad"]"><button>Adı güncelle</button></form></details>
+<div class="actions">@foreach(var s in b){<a href="/panel/ogrenciler?sinif=@s["SinifId"]">@s["Seviye"]. sınıf · @s["Kisi"] kişi</a>}</div></article>
+}
+</details>
+}
+<script>
+document.querySelector('#unitSearch').oninput=function(){
+ for(const d of document.querySelectorAll('.unit'))d.hidden=!d.textContent.toLocaleLowerCase('tr').includes(this.value.toLocaleLowerCase('tr'));
+}
+</script>
+}
+@if(tab=="kadro"){
+<section class="directory"><details><summary>＋ Akademisyen ekle</summary>
+<form asp-action="Akademisyen" method="post"><input type="hidden" name="sinif" value="@ViewBag.Selected["SinifId"]"><input name="ad" required placeholder="Ad soyad" maxlength="100"><input name="hesap" required placeholder="Kullanıcı adı" maxlength="60"><input name="parola" type="password" minlength="8" required placeholder="İlk parola"><button>Kaydet</button></form>
+</details><h2>Bölüm kadrosu</h2>
+@foreach(DataRow h in ViewBag.Teachers.Rows){<article class="person"><svg><use href="#i-profil"/></svg><b>@h["AdSoyad"]</b></article>}</section>
+}
+@if(tab=="profil"){
+DataRow p=ViewBag.Profile;
+<section class="profile"><h2><svg><use href="#i-profil"/></svg>@p["AdSoyad"]</h2>
+@foreach(var (field,label) in new[]{("Hesap","Kullanıcı adı"),("Fakulte","Birim"),("Bolum","Program"),("Numara","Öğrenci numarası"),("Seviye","Sınıf"),("Danisman","Danışman")}){
+if(!p.IsNull(field)){<article class="result">@label <b>@p[field]</b></article>}}
+@if(User.IsInRole("Öğretim Görevlisi")){<article>Danışmanlık yapılan öğrenci sayısı · @p["Danisan"]</article>}
+</section>
+}
+@if(tab=="gecmis"){
+<section class="history"><h2>2025–2026 Bahar</h2>
+@if(ViewBag.History.Rows.Count==0){<p>Geçmiş dönem kaydı bulunmuyor.</p>}
+@foreach(DataRow r in ViewBag.History.Rows){
+<article><span>@r["Ad"]<small>@r["Kod"] · @r["Yariyil"]. yarıyıl · @r["AKTS"] AKTS</small></span>
+@foreach(var (label,field) in new[]{("Vize","Vize"),("Final","FinalNotu")}){
+<b><small>@label</small>@(r.IsNull(field)?"—":((decimal)r[field]).ToString("0.##",tr))</b>
+}</article>
+}</section>
+}
+@if(tab=="takvim"){
+var start=new DateTime(2026,9,1);
+var offset=Math.Clamp((DateTime.Today.Year-2026)*12+DateTime.Today.Month-9,0,11);
+if(int.TryParse(Context.Request.Query["ay"],out var query))offset=Math.Clamp(query,0,11);
+var month=start.AddMonths(offset);
+var entries=((DataTable)ViewBag.Calendar).AsEnumerable().Where(r=>(DateTime)r["Baslangic"]<month.AddMonths(1)&&(DateTime)r["Bitis"]>=month).ToList();
+<section class="termCalendar"><div class="actions">
+@if(offset>0){<a aria-label="Önceki ay" href="?ay=@(offset-1)">←</a>}<h2>@month.ToString("MMMM yyyy",tr)</h2>@if(offset<11){<a aria-label="Sonraki ay" href="?ay=@(offset+1)">→</a>}
+</div><div class="month">
+@foreach(var d in "Pzt Sal Çar Per Cum Cmt Paz".Split(' ')){<small>@d</small>}
+@for(int i=0;i<((int)month.DayOfWeek+6)%7;i++){<span></span>}
+@for(var d=month;d<month.AddMonths(1);d=d.AddDays(1)){
+var events=entries.Where(r=>d>=(DateTime)r["Baslangic"]&&d<=(DateTime)r["Bitis"]).ToList();
+<div class="@(d==DateTime.Today?"today":"")">@d.Day
+@foreach(var ev in events){<i class="@(ev["Ad"].ToString()!.Contains("Dersler")?"term":"event")" title="@ev["Ad"]"></i>}</div>
+}
+</div>
+@if(!entries.Any()){<p>Bu ay için etkinlik bulunmuyor.</p>}
+@foreach(var r in entries){<article class="result"><span class="@(r["Ad"].ToString()!.Contains("Dersler")?"term":"event")">@r["Ad"]</span> <small>@(((DateTime)r["Baslangic"]).ToString("dd.MM.yyyy")) – @(((DateTime)r["Bitis"]).ToString("dd.MM.yyyy"))</small></article>}
+<a href="https://takvim.marmara.edu.tr/year/2026/summary">Marmara Üniversitesi · Genel takvim ↗</a></section>
+}
